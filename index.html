@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIRE 経済的独立 早期退職 計算ツール</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Segoe UI', system-ui, sans-serif; }
+  input[type=range] { accent-color: #f59e0b; }
+  @keyframes countUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .count-up { animation: countUp 0.4s ease; }
+  @keyframes drawBar { from { width:0; } to { width:var(--target); } }
+  .result-card { transition: all 0.3s; }
+  .result-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+  .info-box { border-left: 3px solid; }
+</style>
+</head>
+<body class="bg-gradient-to-br from-amber-950 via-orange-950 to-slate-900 min-h-screen text-white">
+
+<div class="max-w-3xl mx-auto px-4 py-6">
+  <h1 class="text-2xl font-bold text-center text-amber-200 mb-1">🔥 FIRE 計算ツール</h1>
+  <p class="text-center text-amber-400 text-xs mb-5">経済的独立・早期退職（Financial Independence, Retire Early）シミュレーター</p>
+
+  <!-- Inputs -->
+  <div class="bg-white/5 rounded-2xl p-5 mb-5">
+    <h2 class="text-base font-semibold text-amber-200 mb-4">📥 基本情報を入力</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="text-xs text-amber-300 block mb-1" for="currentAge">現在年齢</label>
+        <div class="flex items-center gap-2">
+          <input id="currentAge" type="number" min="18" max="70" value="30" aria-label="現在年齢"
+            class="w-24 bg-white/10 border border-amber-400/30 rounded-lg px-3 py-2 text-white text-center focus:outline-none focus:ring-2 focus:ring-amber-400">
+          <span class="text-amber-300 text-sm">歳</span>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-amber-300 block mb-1" for="annualExpense">年間支出（万円）</label>
+        <div class="flex items-center gap-2">
+          <input id="annualExpense" type="number" min="100" max="2000" value="300" aria-label="年間支出（万円）"
+            class="w-24 bg-white/10 border border-amber-400/30 rounded-lg px-3 py-2 text-white text-center focus:outline-none focus:ring-2 focus:ring-amber-400">
+          <span class="text-amber-300 text-sm">万円/年</span>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-amber-300 block mb-1" for="currentAssets">現在の投資可能資産（万円）</label>
+        <div class="flex items-center gap-2">
+          <input id="currentAssets" type="number" min="0" max="100000" value="500" aria-label="現在の資産（万円）"
+            class="w-24 bg-white/10 border border-amber-400/30 rounded-lg px-3 py-2 text-white text-center focus:outline-none focus:ring-2 focus:ring-amber-400">
+          <span class="text-amber-300 text-sm">万円</span>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-amber-300 block mb-1" for="monthlySavings">月積立額（万円）</label>
+        <div class="flex items-center gap-2">
+          <input id="monthlySavings" type="number" min="0" max="500" value="15" aria-label="月積立額（万円）"
+            class="w-24 bg-white/10 border border-amber-400/30 rounded-lg px-3 py-2 text-white text-center focus:outline-none focus:ring-2 focus:ring-amber-400">
+          <span class="text-amber-300 text-sm">万円/月</span>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs text-amber-300 block mb-1" for="returnRate">想定年利回り: <span id="returnVal" class="font-bold text-white">7</span>%</label>
+        <input id="returnRate" type="range" min="1" max="15" step="0.5" value="7" aria-label="想定年利回り"
+          class="w-full" oninput="document.getElementById('returnVal').textContent=this.value;calculate()">
+      </div>
+      <div>
+        <label class="text-xs text-amber-300 block mb-1">インフレ調整</label>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="inflationToggle" aria-label="インフレ調整を有効化"
+              class="w-4 h-4 rounded accent-amber-400" onchange="calculate()">
+            <span class="text-sm text-amber-300">インフレ率 <span id="inflationPct">2</span>%</span>
+          </label>
+          <input id="inflationRate" type="range" min="0.5" max="5" step="0.5" value="2" aria-label="インフレ率"
+            class="flex-1" oninput="document.getElementById('inflationPct').textContent=this.value;calculate()">
+        </div>
+      </div>
+    </div>
+    <button onclick="calculate()" aria-label="FIRE達成を計算"
+      class="mt-5 w-full bg-amber-500 hover:bg-amber-400 text-white font-bold py-3 rounded-xl text-lg transition-colors">
+      🔥 FIRE達成時期を計算する
+    </button>
+  </div>
+
+  <!-- Results -->
+  <div id="results" class="hidden count-up">
+    <!-- Main numbers -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5" id="mainNumbers"></div>
+
+    <!-- FIRE type breakdown -->
+    <div class="bg-white/5 rounded-2xl p-5 mb-5" id="fireTypes"></div>
+
+    <!-- 4% Rule explanation -->
+    <div class="bg-white/5 rounded-2xl p-4 mb-5 border border-amber-400/20">
+      <h3 class="text-sm font-bold text-amber-300 mb-2">📖 4%ルール（Trinity Study）とは</h3>
+      <p class="text-xs text-slate-300 leading-relaxed mb-2">
+        1998年のトリニティ・スタディ研究で発見された法則。<strong class="text-amber-200">資産の4%以下を毎年引き出せば、30年間資産が枯渇する確率は約5%以下</strong>になる。
+        したがって必要資産 = 年間支出 × 25倍（= 100% ÷ 4%）が目安となる。
+      </p>
+      <div class="flex gap-2 flex-wrap text-xs">
+        <span class="bg-amber-800/50 border border-amber-600/30 rounded-lg px-2 py-1">株式75%+債券25%のポートフォリオで最も成功率が高い</span>
+        <span class="bg-amber-800/50 border border-amber-600/30 rounded-lg px-2 py-1">インフレ調整後の実質4%を維持</span>
+        <span class="bg-amber-800/50 border border-amber-600/30 rounded-lg px-2 py-1">日本ではインフレ・税金考慮で3.5%が安全な場合も</span>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="bg-white/5 rounded-2xl p-5 mb-5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-semibold text-amber-300">📊 資産推移グラフ（複利成長 + FIRE後引出し）</h3>
+        <div id="chartLegend" class="flex gap-3 text-xs"></div>
+      </div>
+      <canvas id="fireChart" width="650" height="280" aria-label="FIRE資産推移グラフ" role="img" class="w-full"></canvas>
+    </div>
+
+    <!-- Year table -->
+    <div class="bg-white/5 rounded-2xl p-4">
+      <h3 class="text-sm font-semibold text-amber-300 mb-3">📅 年次推移（主要年）</h3>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs" id="yearTable">
+          <thead>
+            <tr class="text-amber-400 border-b border-white/10">
+              <th class="text-left py-1 pr-3">年齢</th>
+              <th class="text-right py-1 pr-3">資産（万円）</th>
+              <th class="text-right py-1 pr-3">年積立</th>
+              <th class="text-right py-1">達成率</th>
+            </tr>
+          </thead>
+          <tbody id="yearTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function fmtMan(v) {
+  if (v >= 10000) return (v/10000).toFixed(1) + '億円';
+  return Math.round(v).toLocaleString('ja-JP') + '万円';
+}
+
+function calculate() {
+  const age = parseInt(document.getElementById('currentAge').value) || 30;
+  const annualExpense = parseFloat(document.getElementById('annualExpense').value) || 300;
+  const currentAssets = parseFloat(document.getElementById('currentAssets').value) || 0;
+  const monthlySavings = parseFloat(document.getElementById('monthlySavings').value) || 0;
+  const annualSavings = monthlySavings * 12;
+  const returnRateNominal = parseFloat(document.getElementById('returnRate').value) / 100;
+  const inflationEnabled = document.getElementById('inflationToggle').checked;
+  const inflationRate = parseFloat(document.getElementById('inflationRate').value) / 100;
+  const returnRate = inflationEnabled ? (1 + returnRateNominal) / (1 + inflationRate) - 1 : returnRateNominal;
+
+  // FIRE targets
+  const fireTarget4 = annualExpense * 25; // 4% rule
+  const leanFire = annualExpense * 0.7 * 25; // 70% expenses
+  const fatFire = annualExpense * 1.5 * 25; // 150% expenses
+
+  // Calculate years to FIRE
+  function yearsToTarget(target) {
+    if (currentAssets >= target) return 0;
+    let assets = currentAssets;
+    for (let y = 1; y <= 100; y++) {
+      assets = assets * (1 + returnRate) + annualSavings;
+      if (assets >= target) return y;
+    }
+    return null; // never
+  }
+
+  const yearsToFire = yearsToTarget(fireTarget4);
+  const yearsToLean = yearsToTarget(leanFire);
+  const yearsToFat = yearsToTarget(fatFire);
+
+  const fireAge = yearsToFire !== null ? age + yearsToFire : null;
+
+  // Build accumulation + withdrawal path
+  const accumData = [];
+  let assets = currentAssets;
+  const maxYears = Math.max(80, (fireAge || age + 50) - age + 30);
+  const fireYear = yearsToFire;
+
+  for (let y = 0; y <= Math.min(maxYears, 80); y++) {
+    accumData.push({ year: y, age: age + y, assets: Math.round(assets), phase: y < (fireYear || 9999) ? 'accum' : 'retire' });
+    if (y < (fireYear || 9999)) {
+      assets = assets * (1 + returnRate) + annualSavings;
+    } else {
+      assets = assets * (1 + returnRate) - annualExpense;
+      if (assets < 0) assets = 0;
+    }
+  }
+
+  // Show results
+  document.getElementById('results').classList.remove('hidden');
+  document.getElementById('results').classList.add('count-up');
+
+  // Main numbers
+  const nums = [
+    { label: '必要資産（4%ルール）', value: fmtMan(fireTarget4), icon: '🎯', color: 'border-amber-500 bg-amber-900/30' },
+    { label: 'FIRE達成年齢', value: fireAge ? fireAge + '歳' : '100歳超', icon: '🏖️', color: 'border-green-500 bg-green-900/30' },
+    { label: '達成まで', value: yearsToFire !== null ? yearsToFire + '年' : '100年超', icon: '⏳', color: 'border-blue-500 bg-blue-900/30' },
+    { label: '実質利回り', value: (returnRate * 100).toFixed(1) + '%', icon: '📈', color: 'border-purple-500 bg-purple-900/30' },
+  ];
+
+  document.getElementById('mainNumbers').innerHTML = nums.map(n => `
+    <div class="result-card border rounded-xl p-3 text-center ${n.color}">
+      <div class="text-xl mb-1">${n.icon}</div>
+      <div class="text-xs text-slate-400 mb-1">${n.label}</div>
+      <div class="text-lg font-bold text-white">${n.value}</div>
+    </div>`).join('');
+
+  // FIRE types
+  const types = [
+    { name: 'LeanFIRE', en: '倹約型', target: leanFire, years: yearsToLean, color: 'bg-blue-700/30 border-blue-500', desc: '現在支出の70%で生活する倹約型FIRE' },
+    { name: 'FIRE', en: '標準型（4%ルール）', target: fireTarget4, years: yearsToFire, color: 'bg-amber-700/30 border-amber-500', desc: '現在の生活水準を維持する標準型FIRE' },
+    { name: 'FatFIRE', en: '豊かな退職', target: fatFire, years: yearsToFat, color: 'bg-rose-700/30 border-rose-500', desc: '現在支出の1.5倍で豊かに暮らすFatFIRE' },
+  ];
+
+  document.getElementById('fireTypes').innerHTML = `
+    <h3 class="text-sm font-bold text-amber-300 mb-3">🔥 FIRE分岐点 — LeanFIRE / FIRE / FatFIRE</h3>
+    <div class="space-y-2">
+      ${types.map(t => {
+        const pct = Math.min(100, (currentAssets / t.target) * 100);
+        return `<div class="border rounded-xl p-3 ${t.color}">
+          <div class="flex justify-between items-start mb-1">
+            <div>
+              <span class="font-bold text-white">${t.name}</span>
+              <span class="text-xs text-slate-400 ml-2">${t.en}</span>
+            </div>
+            <div class="text-right text-xs">
+              <div class="text-white font-bold">${fmtMan(t.target)}</div>
+              <div class="text-slate-400">${t.years !== null ? (age + t.years) + '歳（' + t.years + '年後）' : '100歳超'}</div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-400 mb-2">${t.desc}</div>
+          <div class="w-full bg-black/30 rounded-full h-2">
+            <div class="bg-amber-400 h-2 rounded-full transition-all" style="width:${pct.toFixed(1)}%"></div>
+          </div>
+          <div class="text-xs text-amber-300 mt-1">現在達成率: ${pct.toFixed(1)}%</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  drawChart(accumData, fireTarget4, fireYear);
+  renderTable(accumData.filter((d,i) => i % 5 === 0 || d.year === fireYear || i === accumData.length-1), fireTarget4);
+
+  // Save to localStorage
+  localStorage.setItem('fire_calc', JSON.stringify({
+    currentAge: age, annualExpense, currentAssets, monthlySavings,
+    returnRate: document.getElementById('returnRate').value,
+    inflationEnabled, inflationRate: document.getElementById('inflationRate').value,
+  }));
+}
+
+function drawChart(data, target, fireYear) {
+  const canvas = document.getElementById('fireChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 60, r: 20, t: 15, b: 30 };
+  const cW = W - pad.l - pad.r, cH = H - pad.t - pad.b;
+
+  const maxAssets = Math.max(...data.map(d => d.assets)) * 1.1;
+  const minAssets = 0;
+
+  ctx.fillStyle = 'rgba(15,10,5,0.5)';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + (i / 4) * cH;
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+    const v = maxAssets * (1 - i/4);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(v >= 10000 ? (v/10000).toFixed(0)+'億' : Math.round(v/100)*100/10000*10+'k', pad.l - 4, y + 3);
+  }
+
+  function px(i) { return pad.l + (i / (data.length - 1)) * cW; }
+  function py(v) { return pad.t + cH - ((v - minAssets) / (maxAssets - minAssets)) * cH; }
+
+  // FIRE target line
+  const ty = py(target);
+  ctx.strokeStyle = 'rgba(251,191,36,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(pad.l, ty); ctx.lineTo(W - pad.r, ty); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '9px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('FIRE目標', pad.l + 4, ty - 3);
+
+  // FIRE boundary
+  if (fireYear !== null && fireYear < data.length) {
+    const fx = px(fireYear);
+    ctx.strokeStyle = 'rgba(251,146,60,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(fx, pad.t); ctx.lineTo(fx, H - pad.b); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fb923c';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.fillText('🔥FIRE', fx + 3, pad.t + 12);
+  }
+
+  // Accumulation line
+  ctx.beginPath();
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 2.5;
+  data.filter(d => d.phase === 'accum').forEach((d, i) => {
+    const idx = data.indexOf(d);
+    if (i === 0) ctx.moveTo(px(idx), py(d.assets));
+    else ctx.lineTo(px(idx), py(d.assets));
+  });
+  ctx.stroke();
+
+  // Fill accumulation
+  const accumPts = data.filter(d => d.phase === 'accum');
+  if (accumPts.length > 0) {
+    ctx.beginPath();
+    accumPts.forEach((d, i) => {
+      const idx = data.indexOf(d);
+      if (i === 0) ctx.moveTo(px(idx), py(d.assets));
+      else ctx.lineTo(px(idx), py(d.assets));
+    });
+    const lastIdx = data.indexOf(accumPts[accumPts.length-1]);
+    ctx.lineTo(px(lastIdx), H - pad.b);
+    ctx.lineTo(px(0), H - pad.b);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(52,211,153,0.12)';
+    ctx.fill();
+  }
+
+  // Retirement line
+  const retirePts = data.filter(d => d.phase === 'retire');
+  if (retirePts.length > 1) {
+    ctx.beginPath();
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 2.5;
+    retirePts.forEach((d, i) => {
+      const idx = data.indexOf(d);
+      if (i === 0) ctx.moveTo(px(idx), py(d.assets));
+      else ctx.lineTo(px(idx), py(d.assets));
+    });
+    ctx.stroke();
+  }
+
+  // X axis labels
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.font = '9px sans-serif';
+  ctx.textAlign = 'center';
+  const step = Math.max(1, Math.floor(data.length / 8));
+  data.forEach((d, i) => {
+    if (i % step === 0) ctx.fillText(d.age + '歳', px(i), H - pad.b + 14);
+  });
+
+  // Legend
+  document.getElementById('chartLegend').innerHTML = `
+    <span class="flex items-center gap-1"><span class="w-4 h-0.5 bg-green-400 inline-block"></span>積立期</span>
+    <span class="flex items-center gap-1"><span class="w-4 h-0.5 bg-red-400 inline-block"></span>退職後</span>`;
+}
+
+function renderTable(data, target) {
+  const tb = document.getElementById('yearTableBody');
+  tb.innerHTML = data.map(d => {
+    const pct = Math.min(100, (d.assets / target) * 100).toFixed(0);
+    const isFire = d.assets >= target;
+    return `<tr class="${isFire ? 'bg-amber-900/20' : ''} border-b border-white/5">
+      <td class="py-1 pr-3 font-bold ${isFire ? 'text-amber-300' : 'text-white'}">${d.age}歳${isFire && d.phase === 'retire' ? ' 🔥' : ''}</td>
+      <td class="py-1 pr-3 text-right text-white">${fmtMan(d.assets)}</td>
+      <td class="py-1 pr-3 text-right text-slate-400">${d.phase === 'accum' ? '+' + fmtMan(parseFloat(document.getElementById('monthlySavings').value)*12) : '-' + fmtMan(parseFloat(document.getElementById('annualExpense').value))}</td>
+      <td class="py-1 text-right ${isFire ? 'text-green-400 font-bold' : 'text-slate-400'}">${pct}%</td>
+    </tr>`;
+  }).join('');
+}
+
+['currentAge','annualExpense','currentAssets','monthlySavings'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculate);
+});
+
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('fire_calc');
+  if (saved) {
+    const s = JSON.parse(saved);
+    if (s.currentAge) document.getElementById('currentAge').value = s.currentAge;
+    if (s.annualExpense) document.getElementById('annualExpense').value = s.annualExpense;
+    if (s.currentAssets) document.getElementById('currentAssets').value = s.currentAssets;
+    if (s.monthlySavings) document.getElementById('monthlySavings').value = s.monthlySavings;
+    if (s.returnRate) { document.getElementById('returnRate').value = s.returnRate; document.getElementById('returnVal').textContent = s.returnRate; }
+    if (s.inflationEnabled) document.getElementById('inflationToggle').checked = s.inflationEnabled;
+    if (s.inflationRate) { document.getElementById('inflationRate').value = s.inflationRate; document.getElementById('inflationPct').textContent = s.inflationRate; }
+  }
+  calculate();
+});
+</script>
+</body>
+</html>
